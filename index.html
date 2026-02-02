@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>農場育成ゲーム（HTML+JS）</title>
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+      background: #0b1220;
+      color: #e5e7eb;
+      display: grid;
+      place-items: center;
+      padding: 14px;
+      overflow: hidden;
+    }
+    #app {
+      width: min(980px, 96vw);
+      height: min(720px, 92vh);
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(15,23,42,0.95), rgba(2,6,23,0.95));
+      box-shadow: 0 18px 60px rgba(0,0,0,0.5);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    header {
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: rgba(2,6,23,0.45);
+    }
+    header .left { display:flex; gap: 10px; flex-wrap: wrap; align-items:center; }
+    header .stat {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-size: 14px;
+      display:flex; gap:8px; align-items:center;
+      white-space: nowrap;
+    }
+    header .title { font-weight: 700; letter-spacing: 0.02em; }
+    header .right { display:flex; gap: 10px; flex-wrap: wrap; align-items:center; }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 12px;
+      padding: 12px;
+      overflow: hidden;
+    }
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; }
+      #panel { order: -1; }
+    }
+
+    #farmWrap {
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+    #farmHeader {
+      padding: 10px 12px;
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      flex-wrap: wrap;
+    }
+    #farmHeader .hint {
+      font-size: 13px;
+      color: rgba(229,231,235,0.8);
+    }
+
+    #grid {
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      min-height: 0;
+      overflow: auto;
+    }
+    @media (max-width: 520px) { #grid { grid-template-columns: repeat(3, 1fr); } }
+
+    .plot {
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(2,6,23,0.35);
+      display: grid;
+      place-items: center;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.06s ease;
+      overflow: hidden;
+    }
+    .plot:active { transform: scale(0.98); }
+    .plot .emoji { font-size: 34px; line-height: 1; }
+    .plot .label {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      font-size: 12px;
+      color: rgba(229,231,235,0.85);
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.10);
+      max-width: calc(100% - 20px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .plot .bar {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 10px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.10);
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .plot .bar > i {
+      display:block;
+      height:100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(34,197,94,0.95), rgba(16,185,129,0.95));
+    }
+
+    #panel {
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      min-height: 0;
+    }
+    #panel .sec {
+      padding: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    #panel .sec:last-child { border-bottom: none; }
+    .row { display:flex; gap:10px; flex-wrap: wrap; align-items:center; }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.08);
+      color: #e5e7eb;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 0.06s ease, background 0.12s ease;
+      user-select: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: rgba(59,130,246,0.25); border-color: rgba(59,130,246,0.45); }
+    .btn.danger { background: rgba(239,68,68,0.20); border-color: rgba(239,68,68,0.45); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(0,0,0,0.25);
+      color: #e5e7eb;
+      font-weight: 650;
+    }
+    .small { font-size: 13px; color: rgba(229,231,235,0.8); line-height: 1.5; }
+    .shopItem {
+      display:flex; align-items:center; justify-content: space-between;
+      gap: 10px; padding: 10px 0;
+      border-top: 1px dashed rgba(255,255,255,0.10);
+    }
+    .shopItem:first-child { border-top: none; padding-top: 0; }
+    .shopItem .name { font-weight: 750; }
+    .shopItem .desc { font-size: 12px; color: rgba(229,231,235,0.75); margin-top: 2px; }
+    .shopItem .left { display:flex; flex-direction: column; gap: 2px; }
+    footer {
+      padding: 10px 12px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      background: rgba(2,6,23,0.45);
+      display:flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items:center;
+      justify-content: space-between;
+    }
+    #log {
+      flex: 1;
+      min-width: 240px;
+      font-size: 13px;
+      color: rgba(229,231,235,0.85);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kbd {
+      padding: 3px 7px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08);
+      font-size: 12px;
+      color: rgba(229,231,235,0.9);
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="left">
+      <div class="stat"><span class="title">農場育成</span></div>
+      <div class="stat">💰 お金: <b id="money">0</b></div>
+      <div class="stat">⭐ Lv: <b id="level">1</b>（XP <b id="xp">0</b>）</div>
+      <div class="stat">🧺 収穫: <b id="harvests">0</b></div>
+    </div>
+    <div class="right">
+      <div class="stat">⏱️ <span id="tick">0</span>s</div>
+      <button class="btn" id="saveBtn">💾 保存</button>
+      <button class="btn danger" id="resetBtn">🗑 リセット</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="farmWrap">
+      <div id="farmHeader">
+        <div class="hint">
+          畑をクリック：<span class="kbd">耕す→種まき→育つ→収穫</span><br/>
+          作物選択を変えると次に植える作物が変わります。
+        </div>
+        <div class="row">
+          <label class="small">作物：</label>
+          <select id="cropSel" class="select" style="width:auto; min-width: 220px;"></select>
+          <button class="btn primary" id="waterAllBtn">💧 全部に水（Lv/道具で効率UP）</button>
+        </div>
+      </div>
+      <div id="grid"></div>
+    </section>
+
+    <aside id="panel">
+      <div class="sec">
+        <div style="font-weight:800; margin-bottom:8px;">操作モード</div>
+        <div class="row">
+          <button class="btn" id="modeAutoPlant">🌱 自動種まき: <b id="autoPlantState">OFF</b></button>
+          <button class="btn" id="modeAutoHarvest">🧺 自動収穫: <b id="autoHarvestState">OFF</b></button>
+        </div>
+        <div class="small" style="margin-top:8px;">
+          自動種まき：空き/耕し済みに自動で種を植えます（種代は必要）<br/>
+          自動収穫：収穫可能になった畑を自動で収穫します（優先度: 高）
+        </div>
+      </div>
+
+      <div class="sec">
+        <div style="font-weight:800; margin-bottom:8px;">ショップ</div>
+        <div id="shop"></div>
+      </div>
+
+      <div class="sec" style="min-height:0;">
+        <div style="font-weight:800; margin-bottom:8px;">ゲーム内メモ</div>
+        <div class="small">
+          ・レベルが上がるほど「水やり（成長ブースト）」が強くなります。<br/>
+          ・作物ごとに成長時間・利益が違います。<br/>
+          ・序盤は畑を増やす→ジョウロ→自動化の順が楽です。<br/>
+          ・保存はローカルストレージ（このブラウザ内）です。
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <div id="log">準備OK。畑をクリックして始めよう。</div>
+    <div class="row">
+      <span class="small">ショートカット：</span>
+      <span class="kbd">S</span><span class="small">保存</span>
+      <span class="kbd">R</span><span class="small">リセット</span>
+      <span class="kbd">W</span><span class="small">全水やり</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  // ====== ゲーム定義 ======
+  const CROPS = [
+    { id:"carrot", name:"ニンジン", emoji:"🥕", grow: 16, seed: 8,  sell: 18, xp: 4 },
+    { id:"potato", name:"ジャガイモ", emoji:"🥔", grow: 26, seed: 14, sell: 34, xp: 7 },
+    { id:"corn",   name:"トウモロコシ", emoji:"🌽", grow: 40, seed: 26, sell: 70, xp: 12 },
+    { id:"tomato", name:"トマト", emoji:"🍅", grow: 55, seed: 38, sell: 110, xp: 18 },
+    { id:"melon",  name:"メロン", emoji:"🍈", grow: 85, seed: 70, sell: 230, xp: 30 },
+  ];
+
+  const SHOP_ITEMS = [
+    {
+      id: "buyPlot",
+      name: "畑を増やす +1",
+      desc: "畑を1マス増やします（最大 24）",
+      baseCost: 60,
+      costGrow: 1.22,
+      buy: (st) => {
+        if (st.plots.length >= 24) return { ok:false, msg:"畑は最大（24）です。"};
+        st.plots.push(makePlot());
+        return { ok:true, msg:"畑が1つ増えた！" };
+      }
+    },
+    {
+      id: "wateringCan",
+      name: "ジョウロ強化",
+      desc: "水やり効果 +20%（成長が早くなる）",
+      baseCost: 120,
+      costGrow: 1.45,
+      buy: (st) => { st.wateringLevel += 1; return { ok:true, msg:"ジョウロが強くなった！" }; }
+    },
+    {
+      id: "autoPlant",
+      name: "自動種まき解禁",
+      desc: "自動種まきを使えるようにする",
+      baseCost: 200,
+      costGrow: 999, // 1回のみ
+      once: true,
+      buy: (st) => { st.unlockAutoPlant = true; return { ok:true, msg:"自動種まきが解禁された！" }; }
+    },
+    {
+      id: "autoHarvest",
+      name: "自動収穫解禁",
+      desc: "自動収穫を使えるようにする",
+      baseCost: 320,
+      costGrow: 999,
+      once: true,
+      buy: (st) => { st.unlockAutoHarvest = true; return { ok:true, msg:"自動収穫が解禁された！" }; }
+    },
+    {
+      id: "sellBoost",
+      name: "出荷ルート改善",
+      desc: "売値 +5%（永続・重ねがけ可）",
+      baseCost: 260,
+      costGrow: 1.55,
+      buy: (st) => { st.sellBoost += 0.05; return { ok:true, msg:"売値が少し上がった！" }; }
+    }
+  ];
+
+  // ====== 状態 ======
+  const DEFAULT_STATE = () => ({
+    money: 50,
+    xp: 0,
+    level: 1,
+    harvests: 0,
+    seconds: 0,
+
+    selectedCropId: CROPS[0].id,
+
+    // plot state
+    plots: Array.from({length: 8}, () => makePlot()),
+
+    // upgrades
+    wateringLevel: 0, // +20% each
+    sellBoost: 0,     // +5% each
+    unlockAutoPlant: false,
+    unlockAutoHarvest: false,
+    autoPlantOn: false,
+    autoHarvestOn: false,
+
+    // shop purchase counts (for scaling costs)
+    shopCounts: {}
+  });
+
+  function makePlot() {
+    return {
+      state: "empty", // empty | tilled | growing | ready
+      cropId: null,
+      plantedAt: 0,
+      watered: 0,    // watered ticks count
+      growLeft: 0,   // seconds left (for UI)
+    };
+  }
+
+  let st = load() ?? DEFAULT_STATE();
+
+  // ====== DOM ======
+  const $ = (q) => document.querySelector(q);
+  const grid = $("#grid");
+  const moneyEl = $("#money");
+  const levelEl = $("#level");
+  const xpEl = $("#xp");
+  const harvestsEl = $("#harvests");
+  const tickEl = $("#tick");
+  const logEl = $("#log");
+
+  const cropSel = $("#cropSel");
+  const waterAllBtn = $("#waterAllBtn");
+  const saveBtn = $("#saveBtn");
+  const resetBtn = $("#resetBtn");
+
+  const modeAutoPlant = $("#modeAutoPlant");
+  const modeAutoHarvest = $("#modeAutoHarvest");
+  const autoPlantState = $("#autoPlantState");
+  const autoHarvestState = $("#autoHarvestState");
+
+  // ====== UI 初期化 ======
+  function fmt(n){ return n.toLocaleString("ja-JP"); }
+
+  function calcLevel(xp) {
+    // レベルテーブル: level^2 * 30（緩め）
+    let lvl = 1;
+    while (xp >= needXpFor(lvl+1)) lvl++;
+    return lvl;
+  }
+  function needXpFor(lvl) {
+    return (lvl*lvl) * 30; // lvl=2 => 120
+  }
+
+  function cropById(id) { return CROPS.find(c => c.id === id); }
+
+  function setLog(msg) {
+    logEl.textContent = msg;
+  }
+
+  function refreshHeader() {
+    st.level = calcLevel(st.xp);
+    moneyEl.textContent = fmt(st.money);
+    levelEl.textContent = fmt(st.level);
+    xpEl.textContent = fmt(st.xp);
+    harvestsEl.textContent = fmt(st.harvests);
+    tickEl.textContent = fmt(st.seconds);
+
+    autoPlantState.textContent = st.autoPlantOn ? "ON" : "OFF";
+    autoHarvestState.textContent = st.autoHarvestOn ? "ON" : "OFF";
+
+    modeAutoPlant.disabled = !st.unlockAutoPlant;
+    modeAutoHarvest.disabled = !st.unlockAutoHarvest;
+    modeAutoPlant.style.opacity = st.unlockAutoPlant ? 1 : 0.5;
+    modeAutoHarvest.style.opacity = st.unlockAutoHarvest ? 1 : 0.5;
+
+    waterAllBtn.disabled = st.plots.every(p => p.state !== "growing");
+  }
+
+  function refreshCropSelect() {
+    cropSel.innerHTML = "";
+    for (const c of CROPS) {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = `${c.emoji} ${c.name}（種¥${c.seed} / 売¥${c.sell} / ${c.grow}s）`;
+      cropSel.appendChild(opt);
+    }
+    cropSel.value = st.selectedCropId;
+  }
+
+  function plotEmoji(p) {
+    if (p.state === "empty") return "⬜️";
+    if (p.state === "tilled") return "🟫";
+    if (p.state === "growing") return cropById(p.cropId).emoji;
+    if (p.state === "ready") return "🧺";
+    return "❓";
+  }
+
+  function plotLabel(p) {
+    if (p.state === "empty") return "空き";
+    if (p.state === "tilled") return "耕した";
+    if (p.state === "growing") {
+      const c = cropById(p.cropId);
+      return `${c.name} 育成中`;
+    }
+    if (p.state === "ready") {
+      const c = cropById(p.cropId);
+      return `${c.name} 収穫OK`;
+    }
+    return "";
+  }
+
+  function plotProgress(p) {
+    if (p.state !== "growing") return 0;
+    const c = cropById(p.cropId);
+    const elapsed = st.seconds - p.plantedAt;
+    const boosted = elapsed * growthMultiplier();
+    const ratio = Math.min(1, boosted / c.grow);
+    return Math.max(0, Math.floor(ratio * 100));
+  }
+
+  function growthMultiplier() {
+    // 水やり + レベルで少し加速。ジョウロ強化でさらに。
+    // multiplier = 1 + (watered * 0.05) + (level-1)*0.01 + wateringLevel*0.20
+    return 1 + (st.wateringLevel * 0.20) + ((st.level - 1) * 0.01);
+  }
+
+  function waterBoostSeconds() {
+    // 1回の「水」で進捗を増やす係数（内部的には plantedAt を過去にずらす）
+    // レベルとジョウロで増える
+    return Math.floor(2 + st.level * 0.2 + st.wateringLevel * 0.8);
+  }
+
+  function refreshGrid() {
+    grid.innerHTML = "";
+    st.plots.forEach((p, idx) => {
+      const el = document.createElement("div");
+      el.className = "plot";
+      el.dataset.idx = idx;
+
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const fill = document.createElement("i");
+      fill.style.width = plotProgress(p) + "%";
+      bar.appendChild(fill);
+
+      const emoji = document.createElement("div");
+      emoji.className = "emoji";
+      emoji.textContent = plotEmoji(p);
+
+      const label = document.createElement("div");
+      label.className = "label";
+      label.textContent = plotLabel(p);
+
+      if (p.state === "growing") el.appendChild(bar);
+      el.appendChild(emoji);
+      el.appendChild(label);
+
+      el.addEventListener("click", () => onPlotClick(idx));
+
+      grid.appendChild(el);
+    });
+  }
+
+  function shopCost(itemId) {
+    const item = SHOP_ITEMS.find(x => x.id === itemId);
+    const cnt = st.shopCounts[itemId] ?? 0;
+    if (item.once && cnt >= 1) return null;
+    return Math.floor(item.baseCost * Math.pow(item.costGrow, cnt));
+  }
+
+  function refreshShop() {
+    const shop = $("#shop");
+    shop.innerHTML = "";
+
+    for (const item of SHOP_ITEMS) {
+      // once系は購入済なら非表示
+      const cnt = st.shopCounts[item.id] ?? 0;
+      if (item.once && cnt >= 1) continue;
+
+      // unlock系の前提（すでに解禁済みなら出さない）
+      if (item.id === "autoPlant" && st.unlockAutoPlant) continue;
+      if (item.id === "autoHarvest" && st.unlockAutoHarvest) continue;
+
+      const cost = shopCost(item.id);
+      const row = document.createElement("div");
+      row.className = "shopItem";
+
+      const left = document.createElement("div");
+      left.className = "left";
+
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = item.name;
+
+      const desc = document.createElement("div");
+      desc.className = "desc";
+      desc.textContent = item.desc;
+
+      left.appendChild(name);
+      left.appendChild(desc);
+
+      const btn = document.createElement("button");
+      btn.className = "btn primary";
+      btn.textContent = cost == null ? "購入済" : `購入 ¥${fmt(cost)}`;
+      btn.disabled = (cost == null) || (st.money < cost) || (item.id==="buyPlot" && st.plots.length>=24);
+
+      btn.addEventListener("click", () => {
+        const c = shopCost(item.id);
+        if (c == null) return;
+        if (st.money < c) { setLog("お金が足りない…"); return; }
+        st.money -= c;
+        const res = item.buy(st);
+        st.shopCounts[item.id] = (st.shopCounts[item.id] ?? 0) + 1;
+        setLog(res.msg);
+        renderAll();
+      });
+
+      row.appendChild(left);
+      row.appendChild(btn);
+      shop.appendChild(row);
+    }
+
+    // 追加情報
+    const info = document.createElement("div");
+    info.className = "small";
+    info.style.marginTop = "10px";
+    info.textContent = `現在: 畑${st.plots.length} / ジョウロLv${st.wateringLevel} / 売値+${Math.round(st.sellBoost*100)}%`;
+    shop.appendChild(info);
+  }
+
+  function renderAll() {
+    refreshHeader();
+    refreshCropSelect();
+    refreshGrid();
+    refreshShop();
+  }
+
+  // ====== ゲーム操作 ======
+  function onPlotClick(idx) {
+    const p = st.plots[idx];
+    const crop = cropById(st.selectedCropId);
+
+    if (p.state === "empty") {
+      // 耕す
+      p.state = "tilled";
+      setLog(`畑#${idx+1} を耕した。次は種まき！`);
+      renderAll();
+      return;
+    }
+
+    if (p.state === "tilled") {
+      // 種まき
+      if (st.money < crop.seed) {
+        setLog(`種代¥${crop.seed} が足りない…`);
+        return;
+      }
+      st.money -= crop.seed;
+      p.state = "growing";
+      p.cropId = crop.id;
+      p.plantedAt = st.seconds;
+      p.watered = 0;
+      setLog(`${crop.emoji} ${crop.name} を植えた！（種¥${crop.seed}）`);
+      renderAll();
+      return;
+    }
+
+    if (p.state === "growing") {
+      // 水やり（その畑だけ）
+      const add = waterBoostSeconds();
+      // plantedAt を過去にずらす = 成長が進む
+      p.plantedAt -= add;
+      p.watered += 1;
+      setLog(`💧 水やり！ 成長が少し早まった（+${add}s相当）`);
+      renderAll();
+      return;
+    }
+
+    if (p.state === "ready") {
+      harvestPlot(p, idx);
+      renderAll();
+      return;
+    }
+  }
+
+  function harvestPlot(p, idx) {
+    const c = cropById(p.cropId);
+    const sell = Math.floor(c.sell * (1 + st.sellBoost));
+    st.money += sell;
+    st.xp += c.xp;
+    st.harvests += 1;
+
+    // 収穫後は「空き」に戻す（周回）
+    p.state = "empty";
+    p.cropId = null;
+    p.plantedAt = 0;
+    p.watered = 0;
+
+    setLog(`🧺 収穫！ ${c.emoji} ${c.name} を¥${sell}で出荷（XP+${c.xp}） / 畑#${idx+1}`);
+  }
+
+  function waterAll() {
+    let did = 0;
+    const add = waterBoostSeconds();
+    for (const p of st.plots) {
+      if (p.state === "growing") {
+        p.plantedAt -= add;
+        p.watered += 1;
+        did++;
+      }
+    }
+    if (did > 0) setLog(`💧 全水やり！ ${did}マスに +${add}s相当の成長ブースト`);
+    renderAll();
+  }
+
+  // ====== 自動化 ======
+  function autoStep() {
+    // 自動収穫が優先
+    if (st.autoHarvestOn && st.unlockAutoHarvest) {
+      for (let i=0;i<st.plots.length;i++){
+        const p = st.plots[i];
+        if (p.state === "ready") {
+          harvestPlot(p, i);
+          return; // 1回のtickで1つだけ（暴発しない）
+        }
+      }
+    }
+    if (st.autoPlantOn && st.unlockAutoPlant) {
+      const crop = cropById(st.selectedCropId);
+      for (const p of st.plots) {
+        if (p.state === "empty") { p.state = "tilled"; setLog("🌱 自動：耕した"); return; }
+      }
+      for (const p of st.plots) {
+        if (p.state === "tilled") {
+          if (st.money >= crop.seed) {
+            st.money -= crop.seed;
+            p.state = "growing";
+            p.cropId = crop.id;
+            p.plantedAt = st.seconds;
+            p.watered = 0;
+            setLog(`🌱 自動：${crop.emoji}${crop.name} を植えた（¥${crop.seed}）`);
+          } else {
+            setLog("🌱 自動：種代が足りない…");
+          }
+          return;
+        }
+      }
+    }
+  }
+
+  // ====== 時間経過 ======
+  function updateGrowth() {
+    for (const p of st.plots) {
+      if (p.state !== "growing") continue;
+      const c = cropById(p.cropId);
+      const elapsed = st.seconds - p.plantedAt;
+      const boosted = elapsed * growthMultiplier();
+      if (boosted >= c.grow) {
+        p.state = "ready";
+      }
+    }
+  }
+
+  // ====== 保存/読込 ======
+  const KEY = "farm_game_save_v1";
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(st));
+      setLog("💾 保存しました（このブラウザに保存）");
+    } catch (e) {
+      setLog("保存に失敗しました（ストレージ制限など）");
+    }
+  }
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+
+      // 互換性最低限チェック
+      if (!obj || !Array.isArray(obj.plots)) return null;
+
+      // 足りないキーを補完
+      const base = DEFAULT_STATE();
+      const merged = Object.assign(base, obj);
+      // plots は上書き
+      merged.plots = obj.plots.map(p => Object.assign(makePlot(), p));
+      merged.shopCounts = obj.shopCounts ?? {};
+      merged.selectedCropId = obj.selectedCropId ?? CROPS[0].id;
+
+      return merged;
+    } catch {
+      return null;
+    }
+  }
+
+  function hardReset() {
+    localStorage.removeItem(KEY);
+    st = DEFAULT_STATE();
+    setLog("🗑 リセットしました。最初からやり直し！");
+    renderAll();
+  }
+
+  // ====== イベント ======
+  cropSel.addEventListener("change", () => {
+    st.selectedCropId = cropSel.value;
+    const c = cropById(st.selectedCropId);
+    setLog(`作物を ${c.emoji} ${c.name} に変更`);
+    renderAll();
+  });
+
+  waterAllBtn.addEventListener("click", waterAll);
+  saveBtn.addEventListener("click", save);
+  resetBtn.addEventListener("click", () => {
+    if (confirm("セーブデータを消して最初からにします。OK？")) hardReset();
+  });
+
+  modeAutoPlant.addEventListener("click", () => {
+    if (!st.unlockAutoPlant) { setLog("ショップで「自動種まき解禁」を購入してください"); return; }
+    st.autoPlantOn = !st.autoPlantOn;
+    setLog(`🌱 自動種まき: ${st.autoPlantOn ? "ON" : "OFF"}`);
+    renderAll();
+  });
+
+  modeAutoHarvest.addEventListener("click", () => {
+    if (!st.unlockAutoHarvest) { setLog("ショップで「自動収穫解禁」を購入してください"); return; }
+    st.autoHarvestOn = !st.autoHarvestOn;
+    setLog(`🧺 自動収穫: ${st.autoHarvestOn ? "ON" : "OFF"}`);
+    renderAll();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (k === "s") save();
+    if (k === "r") { if (confirm("リセットしますか？")) hardReset(); }
+    if (k === "w") waterAll();
+  }, { passive: true });
+
+  // ====== ゲームループ ======
+  renderAll();
+  setInterval(() => {
+    st.seconds += 1;
+    updateGrowth();
+    autoStep();
+    refreshHeader();
+    refreshGrid();
+    refreshShop();
+  }, 1000);
+})();
+</script>
+</body>
+</html>
